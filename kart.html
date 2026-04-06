@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Kart Game – Completo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- <link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet"> -->
+
+<style>
+body { margin:0; overflow:hidden; background:#000; font-family: Arial }
+#hud{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+pointer-events:none;
+color:white;
+font-family:Arial;
+}
+
+/* ================= HUD TOP ================= */
+#hudTopLeft { position:absolute; top:20px; left:20px; }
+
+#positionBox {
+  font-size: 80px;
+  color: #ffd600;
+  text-shadow: 4px 4px 0px #000, 0 0 20px rgba(255,214,0,0.6);
+  animation: pulsePos 1.5s infinite alternate;
+  transform: skewX(-10deg);
+  line-height: 1;
+}
+
+#posSuffix { font-size: 35px; vertical-align: super; color: #fff; text-shadow: 2px 2px 0px #000;}
+
+@keyframes pulsePos {
+  0% { transform: skewX(-10deg) scale(1); }
+  100% { transform: skewX(-10deg) scale(1.05); }
+}
+#leaderboard {
+  margin-top: 10px;
+  background: linear-gradient(90deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 100%);
+  padding: 10px 20px;
+  border-left: 4px solid #00e5ff;
+  border-radius: 4px;
+  font-family: Arial, sans-serif; /* Arial é melhor para ler nomes menores */
+  text-shadow: 1px 1px 2px #000;
+}
+
+/* TOP CENTER */
+
+#hudTopCenter {
+  position:absolute; top:20px; left:50%; transform:translateX(-50%);
+}
+
+#hudTopRight { position:absolute; top:20px; right:20px; }
+
+
+#lapBox {
+  font-size: 32px; color: white;
+  text-shadow: 3px 3px 0px #000, 0 0 15px rgba(255,255,255,0.4);
+  background: rgba(0, 0, 0, 0.5);
+  padding: 5px 25px;
+  border-radius: 8px;
+  border-bottom: 3px solid #00e5ff;
+  transform: skewX(-15deg); /* Estilo de corrida */
+}
+/* SPEED */
+
+#hudBottomLeft{
+position:absolute;
+bottom:40px;
+left:30px;
+}
+
+#speedBox{
+width:260px;
+height:14px;
+background:#222;
+border-radius:8px;
+overflow:hidden;
+}
+
+#speedFill{
+height:100%;
+width:0%;
+background:linear-gradient(90deg,#00e5ff,#00ff95,#ffd600);
+}
+
+#speedText{
+margin-top:6px;
+font-size:20px;
+}
+
+/* ITEM */
+
+#hudBottomRight{
+position:absolute;
+bottom:30px;
+right:40px;
+}
+#speedometer{
+position:fixed;
+bottom:30px;
+left:50%;
+transform:translateX(-50%);
+}
+.itemSlot {
+  width: 90px; height: 90px;
+  border-radius: 16px; /* Bordas arredondadas quadradas (squircle) */
+  background: rgba(10, 10, 20, 0.7);
+  backdrop-filter: blur(5px);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 50px;
+  border: 3px solid rgba(0, 229, 255, 0.6);
+  box-shadow: inset 0 0 15px rgba(0,229,255,0.3), 0 5px 15px rgba(0,0,0,0.6);
+  transform: skewX(-5deg);
+  text-shadow: 0 0 10px #fff;
+}
+body { margin:0; overflow:hidden; background:#000; font-family: 'Russo One', sans-serif; user-select: none; }
+
+#hud {
+  position:fixed;
+  top:0; left:0; width:100%; height:100%;
+  pointer-events:none;
+  color:white;
+}
+
+/* ================= LOBBY ================= */
+#lobbyScreen {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  background: radial-gradient(circle at center, #1a1a2e 0%, #05050a 100%);
+  display:flex; align-items:center; justify-content:center;
+  z-index:9999;
+}
+
+.lobbyBox {
+  background: rgba(20, 20, 30, 0.6);
+  backdrop-filter: blur(12px); /* Efeito de vidro */
+  -webkit-backdrop-filter: blur(12px);
+  padding: 40px;
+  border-radius: 20px;
+  text-align: center;
+  width: 340px;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  box-shadow: 0 15px 35px rgba(0,0,0,0.8), inset 0 0 20px rgba(0, 229, 255, 0.1);
+  color: #fff;
+}
+
+.lobbyBox h1 {
+  margin-bottom: 25px;
+  color: #00e5ff;
+  text-shadow: 0 0 15px rgba(0,229,255,0.6);
+  letter-spacing: 2px;
+}
+
+.lobbyBox input, .lobbyBox select {
+  width: 100%; box-sizing: border-box;
+  padding: 12px; margin: 10px 0;
+  font-size: 16px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid #444;
+  color: white;
+  border-radius: 8px;
+  font-family: 'Russo One', sans-serif;
+  outline: none;
+  transition: all 0.3s;
+}
+
+.lobbyBox input:focus, .lobbyBox select:focus {
+  border: 1px solid #00e5ff;
+  box-shadow: 0 0 10px rgba(0,229,255,0.4);
+}
+
+.lobbyBox button {
+  width: 100%; padding: 14px; margin-top: 10px;
+  background: linear-gradient(90deg, #00bcd4, #00e5ff);
+  border: none; color: #000;
+  font-size: 18px; font-weight: bold; cursor: pointer;
+  border-radius: 8px;
+  font-family: 'Russo One', sans-serif;
+  text-transform: uppercase;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.lobbyBox button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(0,229,255,0.5);
+}
+
+#playerList div { /* Estilizando os nomes no lobby */
+  background: rgba(0,0,0,0.4) !important;
+  border-left: 3px solid #00e5ff;
+  font-family: 'Arial', sans-serif;
+  font-weight: bold;
+}
+#nitroBar {
+  position:fixed; bottom:25px; left:50%;
+  transform:translateX(-50%) skewX(-15deg);
+  width:350px; height:18px;
+  background:rgba(0,0,0,0.7);
+  border: 2px solid #222;
+  border-radius:4px; overflow:hidden;
+  box-shadow:0 0 15px rgba(255,102,0,0.4);
+}
+
+#nitroFill {
+  height:100%; width:0%;
+  background: linear-gradient(90deg, #ff3300, #ffcc00);
+  box-shadow: 0 0 15px #ffcc00;
+  transition: width 0.1s linear; /* Deixa o ganho de nitro suave */
+}
+#minimap3d {
+  width:260px; height:260px;
+  border-radius:50%; overflow:hidden;
+  border: 4px solid rgba(0, 229, 255, 0.8);
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.3), inset 0 0 15px rgba(0,0,0,0.8);
+  background: rgba(0,0,0,0.4);
+  backdrop-filter: blur(4px);
+}
+/* ================= ANIMAÇÕES DE ALERTAS ================= */
+@keyframes popInAlert {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  60% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+@keyframes flashWarning {
+  0%, 100% { color: #ff3333; text-shadow: 3px 3px 0 #000, 0 0 20px #ff0000; }
+  50% { color: #ffff00; text-shadow: 3px 3px 0 #000, 0 0 30px #ffff00; }
+}
+
+.game-alert {
+  position: fixed; top: 40%; left: 50%;
+  transform: translate(-50%, -50%);
+  display: none; font-weight: bold; z-index: 9999;
+  text-shadow: 4px 4px 0px #000, 0 0 20px rgba(0,0,0,0.8);
+  animation: popInAlert 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+</style>
+</head>
+<body>
+
+<div id="lobbyScreen">
+
+<div class="lobbyBox">
+
+<h1>🏁 Kart Multiplayer</h1>
+
+<input id="nameInput" placeholder="Seu nome"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+border-radius:6px;
+border:none;
+font-size:16px;
+">
+<select id="iconSelect">
+<option value="cone">🔺</option>
+<option value="cube">🟥</option>
+<option value="sphere">⚪</option>
+<option value="star">⭐</option>
+<option value="diamond">💎</option>
+</select>
+<button id="setNameBtn">Confirmar nome</button>
+<div id="playerList"></div>
+<button id="becomeHostBtn">Tornar-se Host</button>
+<label>Bots</label>
+
+<select id="botSelect">
+<option value="0">0 Bots</option>
+<option value="2">2 Bots</option>
+<option value="4">4 Bots</option>
+<option value="6">6 Bots</option>
+</select>
+
+<button id="startRaceBtn" style="display:none">Iniciar corrida</button>
+</div>
+
+<div id="trackName"></div>
+
+</div>
+
+<div id="hud">
+
+<div id="hudTopLeft">
+
+<div id="positionBox">
+<span id="posBig">1</span>
+<span id="posSuffix">st</span>
+</div>
+
+<div id="leaderboard"></div>
+
+</div>
+
+
+<div id="hudTopCenter">
+<div id="lapBox">
+LAP <span id="lapHUD">1</span>/7
+</div>
+</div>
+
+
+<div id="hudTopRight">
+<div id="minimap3d"></div>
+</div>
+
+
+<div id="hudBottomLeft">
+
+
+</div>
+
+
+<div id="hudBottomRight">
+<div style="display:flex;gap:10px">
+
+<div id="itemSlot1" class="itemSlot">?</div>
+<div id="itemSlot2" class="itemSlot">?</div>
+
+</div>
+<div id="nitroBar">
+<div id="nitroFill"></div>
+</div>
+</div>
+
+</div>
+
+</div>
+<div id="countdown" class="game-alert" style="font-size:100px; color:#00e5ff;">5</div>
+<div id="winner" class="game-alert" style="font-size:70px; color:#ffd600;">VENCEDOR</div>
+<div id="shellAlert" class="game-alert" style="font-size:80px; animation: popInAlert 0.3s forwards, flashWarning 0.5s infinite;">⚠ SHELL!</div>
+
+<div id="wrongWay" style="
+  position:fixed; top:80px; left:50%; transform:translateX(-50%);
+  color:#ff3333; font-size:40px; display:none; font-weight:bold;
+  text-shadow: 2px 2px 0 #000; animation: flashWarning 0.8s infinite; z-index:9999;
+">❌ CONTRA MÃO ❌</div>
+<div id="resultsScreen" style="
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.9);
+display:none;
+color:white;
+text-align:center;
+z-index:9999;
+">
+
+<h1>🏁 RESULTADO</h1>
+
+<div id="resultsList"></div>
+
+<button id="restartBtn">Reiniciar</button>
+<button id="leaveBtn">Sair</button>
+
+</div>
+
+<canvas id="speedometer" width="220" height="220"></canvas>
+
+<script src="three.min.js"></script>
+
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="./three.min.js"></script>
+<script src="./kart.js"></script>
+
+<script>
+ 
+</script>
+</body>
+</html>

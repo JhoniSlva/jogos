@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Worms | Ultra Edition - Engine Avançada</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <!-- <link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet"> -->
+    <style>
+        :root { --neon: #00f2ff; --warn: #ff0055; --bg-dark: #0a0e17; }
+        body { margin: 0; padding: 0; background: #000; color: #fff; font-family: 'Russo One', sans-serif; overflow: hidden; user-select: none; }
+        
+        /* LOBBY AVANÇADO (ESTILO INTERFACE DE JOGO) */
+        #lobby { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(circle, #1a2a6c, #b21f1f, #fdbb2d); display: flex; align-items: center; justify-content: center; padding: 30px; }
+        .blur-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); }
+        .panel { position: relative; background: rgba(10, 14, 23, 0.95); padding: 50px; border-radius: 40px; border: 4px solid var(--neon); width: 600px; text-align: center; box-shadow: 0 0 80px rgba(0, 242, 255, 0.3); }
+        h1 { font-size: 80px; margin: 0 0 20px; color: var(--neon); text-shadow: 5px 5px #000; letter-spacing: 5px; text-transform: uppercase; }
+        .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; text-align: left; }
+        label { color: #888; font-size: 14px; text-transform: uppercase; }
+        input, select { background: #111; border: 2px solid #333; color: var(--neon); padding: 15px; border-radius: 10px; font-family: inherit; font-size: 18px; width: 100%; box-sizing: border-box; outline: none; transition: 0.3s; }
+        input:focus { border-color: var(--neon); box-shadow: 0 0 15px rgba(0,242,255,0.4); }
+        .worm-names { display: flex; gap: 10px; margin-top: 15px; }
+        .worm-names input { font-size: 14px; padding: 10px; border-color: var(--warn); color: var(--warn); }
+        .btn { background: var(--warn); color: white; border: none; padding: 20px; border-radius: 15px; font-size: 25px; font-family: inherit; cursor: pointer; text-transform: uppercase; width: 100%; transition: 0.1s; box-shadow: 0 8px 0 #990033; }
+        .btn:active { transform: translateY(4px); box-shadow: 0 4px 0 #990033; }
+        .btn.ready { background: #00ff88; box-shadow: 0 8px 0 #009944; }
+        .btn.ready:active { box-shadow: 0 4px 0 #009944; }
+@keyframes fadeOut {
+    0% { opacity:1; transform:translateY(0); }
+    100% { opacity:0; transform:translateY(-20px); }
+}
+        #gameCanvas { display: block; filter: saturate(1.1) contrast(1.1); 
+        filter: saturate(1.1) contrast(1.1) drop-shadow(0 4px 4px rgba(0,0,0,0.5));}
+        #turnDisplay {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.7);
+    padding: 15px 30px;
+    border-radius: 50px;
+    border: 2px solid var(--neon);
+    font-size: 24px;
+    z-index: 500;
+    display: none;
+    text-align: center;
+}
+@keyframes arrowFloat {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(-10px); }
+}
+.active-arrow {
+    fill: #00f2ff;
+    filter: drop-shadow(0 0 5px #00f2ff);
+    animation: arrowFloat 0.5s infinite alternate;
+}
+/* --- NOVO: Visual e Inventário --- */
+.worm-sprite {
+    fill: #00ff88;
+    stroke: #000;
+    stroke-width: 2;
+}
+.worm-eye {
+    fill: #fff;
+}
+.worm-pupil {
+    fill: #000;
+}
+/* --- NOVO: Efeito de Explosão --- */
+@keyframes explodeParticle {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0); opacity: 0; }
+}
+.explosion-particle {
+    position: absolute;
+    background: #ffcc00; /* Cor de fogo/explosão */
+    border-radius: 50%;
+    pointer-events: none;
+    animation: explodeParticle 0.8s ease-out forwards;
+    z-index: 900;
+}
+#inventoryMenu {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.9);
+    border: 3px solid var(--neon);
+    border-radius: 15px;
+    padding: 20px;
+    z-index: 1000;
+    display: none; /* Escondido por padrão */
+    width: 300px;
+    text-align: center;
+}
+#inventoryMenu {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(10, 14, 23, 0.95); border: 2px solid var(--neon);
+    border-radius: 20px; padding: 25px; z-index: 1000; display: none;
+    width: 350px; box-shadow: 0 0 50px rgba(0, 242, 255, 0.2);
+}
+
+.inventory-item {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid #333;
+    padding: 15px; margin: 8px 0; border-radius: 12px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+    transition: all 0.2s ease; font-size: 16px;
+}
+
+.inventory-item:hover {
+    background: rgba(0, 242, 255, 0.1); border-color: var(--neon);
+    transform: scale(1.02);
+}
+
+.inventory-item.selected {
+    border-color: var(--warn); background: rgba(255, 0, 85, 0.1);
+    box-shadow: inset 0 0 10px rgba(255, 0, 85, 0.2);
+}
+
+.item-count {
+    background: var(--warn); color: white; padding: 2px 10px;
+    border-radius: 20px; font-size: 12px;
+}
+#healthPanel {
+    position: fixed;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(0, 0, 0, 0.8);
+    padding: 20px;
+    border-radius: 15px;
+    border: 2px solid var(--neon);
+    width: 250px;
+    display: none; /* Escondido por padrão */
+    z-index: 600;
+}
+.health-entry {
+    margin-bottom: 10px;
+    font-size: 14px;
+    border-bottom: 1px solid #333;
+    padding-bottom: 5px;
+}
+.hp-bar-bg { width: 100%; height: 8px; background: #333; border-radius: 4px; margin-top: 4px; }
+.hp-bar-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+.inventory-item:hover { border-color: var(--neon); background: #1a1a1a; }
+.inventory-item.selected { border-color: var(--warn); box-shadow: 0 0 10px rgba(255,0,85,0.3); }
+.item-icon { width: 30px; height: 30px; background: #555; border-radius: 50%; display: inline-block; } /* Placeholder */
+    </style>
+</head>
+<body>
+
+<div id="lobby">
+    <div class="blur-overlay"></div>
+    <div class="panel">
+        <h1>Worms</h1>
+        <div id="activeMatchPanel" style="
+margin-bottom:20px;
+padding:15px;
+border-radius:15px;
+background:rgba(0,0,0,0.5);
+border:2px solid #ffaa00;
+display:none;
+">
+
+    <div style="font-weight:bold; margin-bottom:10px;">
+        🔴 PARTIDA EM ANDAMENTO
+    </div>
+
+    <div id="activePlayersList" style="font-size:14px; margin-bottom:10px;"></div>
+
+    <button id="joinMatchBtn" class="btn" style="background:#ffaa00;">
+        ENTRAR NA PARTIDA
+    </button>
+</div>
+
+<button id="beHostBtn" class="btn" style="
+margin-bottom:15px;
+background:#0099ff;
+">
+    VIRAR HOST
+</button>
+        
+        <div class="settings-grid">
+            <div>
+                <label>TEMPO DE TURNO (segundos)</label>
+                <input type="number" id="turnTime" value="30" min="15" max="90" disabled>
+            </div>
+            <div>
+    <label>SUA COR</label>
+    <input type="color" id="colorPicker" value="#00ff88">
+        </div>
+            <div>
+                <label>MINHOCAS POR TIME</label>
+                <select id="wormCount" disabled>
+                    <option value="1">1 Minhoca</option>
+                    <option value="3" selected>3 Minhocas</option>
+                    <option value="5">5 Minhocas</option>
+                </select>
+            </div>
+        </div>
+
+        <input type="text" id="nameInput" placeholder="NOME DO SEU TIME" maxlength="15">
+        <div id="playerList" style="height: 120px; overflow-y: auto; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 10px; margin: 10px 0;"></div>
+        
+        <div id="wormInputs" class="worm-names"></div>
+        
+        <div style="display:flex; gap: 10px; margin-top: 20px;">
+            <button id="readyBtn" class="btn">ESTOU PRONTO</button>
+            <button id="startBtn" class="btn" style="display:none; background:var(--neon); color:#000; box-shadow: 0 8px 0 #009999;">INICIAR GUERRA</button>
+        </div>
+    </div>
+</div>
+<button id="exitBtn" style="
+position:fixed;
+top:20px;
+right:20px;
+z-index:999;
+padding:10px 15px;
+background:#ff0055;
+color:white;
+border:none;
+border-radius:10px;
+cursor:pointer;
+">
+SAIR
+</button>
+<div id="endScreen" style="
+position:fixed;
+inset:0;
+background:rgba(0,0,0,0.9);
+display:none;
+z-index:2000;
+justify-content:center;
+align-items:center;
+flex-direction:column;
+color:white;
+font-size:40px;
+">
+    <div id="winnerText"></div>
+    <button onclick="backToLobby()" style="
+        margin-top:20px;
+        padding:15px 30px;
+        font-size:20px;
+    ">Voltar ao Lobby</button>
+</div>
+<div id="healthPanel">
+    <h3 style="margin-top:0; color:var(--neon)">STATUS DAS EQUIPES</h3>
+    <div id="healthList"></div>
+</div>
+<div id="turnDisplay">
+    <div id="timerValue" style="font-size: 40px; color: var(--warn);">30</div>
+    <div id="turnName" style="font-size: 14px;">AGUARDANDO...</div>
+</div>
+<div id="inventoryMenu">
+    <h2>ARMAS</h2>
+    <div id="itemList">
+        <div class="inventory-item" data-weapon="grenade" onclick="selectWeapon('grenade')">
+            <span class="item-icon"></span>
+            <span>Granada</span>
+            <span class="item-count" id="count_grenade">15</span>
+        </div>
+      <div class="inventory-item" data-weapon="airstrike" onclick="selectWeapon('airstrike')">
+    <span>🚀 Ataque Aéreo</span>
+    <span class="item-count" id="count_airstrike">1</span>
+</div>
+   <div class="inventory-item" data-weapon="shrapnel_grenade" onclick="selectWeapon('shrapnel_grenade')">
+    <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="width: 20px; height: 20px; background: #ff0055; border-radius: 50%; box-shadow: 0 0 10px #ff0055;"></div>
+        <span>Granada Estilhaço</span>
+    </div>
+    <span class="item-count" id="count_shrapnel_grenade">8</span>
+</div>
+
+<div class="inventory-item" data-weapon="missile" onclick="selectWeapon('missile')">
+    <span>Foguete</span>
+    <span id="count_missile">8</span>
+</div>
+<div class="inventory-item" data-weapon="guided_missile" onclick="selectWeapon('guided_missile')">
+    <span>🎯 Míssil Teleguiado</span>
+    <span id="count_guided_missile">5</span>
+</div>
+<div class="inventory-item" data-weapon="jetpack" onclick="selectWeapon('jetpack')">
+    <span>Mochila Foguete</span>
+    <span id="count_jetpack">3</span>
+</div>
+        </div>
+    <p style="font-size: 10px; color: #666; margin-top: 15px;">Aperte TAB para fechar</p>
+</div>
+<div id="gameEvents" style="
+position:fixed;
+top:100px;
+left:50%;
+transform:translateX(-50%);
+z-index:999;
+font-size:20px;
+font-weight:bold;
+text-align:center;
+"></div>
+<canvas id="gameCanvas"></canvas>
+<div id="loadingText" style="
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #00f2ff;
+    font-family: Arial;
+    font-size: 18px;
+    background: rgba(0,0,0,0.6);
+    padding: 10px 20px;
+    border-radius: 10px;
+    display: none;
+    z-index: 999;
+">
+    Carregando...
+</div>
+<div id="fuelBar" style="
+position:fixed;
+left:20px;
+bottom:20px;
+width:200px;
+height:20px;
+background:#333;
+border-radius:10px;
+overflow:hidden;
+z-index:999;
+">
+<div id="fuelFill" style="
+height:100%;
+width:100%;
+background:#00ff88;
+"></div>
+</div>
+<script>
+    const socket = io("/", { path: "/socket.io" });
+    socket.emit("joinGame", "worms");
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    
+    
+    // Buffer para renderizar o mapa massivo de uma vez (Essencial para performance Pro)
+    const mapBuffer = document.createElement("canvas");
+    const mctx = mapBuffer.getContext("2d");
+    // --- NOVO: Variáveis de Jogo ---
+let inventory = {  
+   grenade: 15,
+    shrapnel_grenade: 8,
+    missile: 5,
+      jetpack: 3,
+      airstrike: 1,
+      guided_missile: 5,
+}; // Munição local
+let spawningPhase = true;
+let usedWeaponThisTurn = false;
+let selectedWeapon = null;
+let isInventoryOpen = false;
+let mousePos = { x: 0, y: 0 }; // Posição do mouse no mundo
+let projectiles = []; // Projéteis ativos na tela
+let jetpackActive = false;
+let jetpackFuel = 100;
+let activePlayerId = null;
+let turnTimeLeft = 30;
+let activeWormIdx = 0;
+    let world = { map: [], w: 3000, h: 1200, worms: [] };
+    let camera = { x: 1000, y: 300, zoom: 0.8, minZoom: 0.3, maxZoom: 2.0 }; // Sistema de Câmera
+    let myState = { ready: false, isHost: false };
+    let isPlaying = false;
+    let turnSettings = {};
+    let scaredWorms = {}; // Armazena { wormId: timestamp_fim_susto }
+    let explosionParticles = []; // Lista para gerenciar partículas visualmente
+// --- SISTEMA DE PARTÍCULAS AAA ---
+let particles = [];
+document.getElementById("colorPicker").onchange = (e) => {
+    socket.emit("updateColor", e.target.value);
+};
+socket.on("gameOver", (data) => {
+
+    if (!isPlaying) return; // 🔥 CORREÇÃO
+
+    document.getElementById("endScreen").style.display = "flex";
+    document.getElementById("winnerText").innerText =
+        "🏆 " + data.winnerName + " venceu!";
+});
+document.getElementById("exitBtn").onclick = () => {
+    socket.emit("leaveGame");
+    backToLobby();
+};
+function backToLobby() {
+    isPlaying = false;
+    document.getElementById("endScreen").style.display = "none";
+    document.getElementById("lobby").style.display = "flex";
+}
+function createExplosionEffect(x, y, radius) {
+    // Partículas de Fogo (Rápidas e brilhantes)
+    for (let i = 0; i < 30; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 15,
+            vy: (Math.random() - 0.5) * 15,
+            life: 1.0,
+            decay: 0.02 + Math.random() * 0.03,
+            color: Math.random() > 0.5 ? "#ffcc00" : "#ff4400",
+            size: 5 + Math.random() * 8,
+            type: 'fire'
+        });
+    }
+    // Partículas de Fumaça (Lentas e expansivas)
+    for (let i = 0; i < 20; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 5,
+            vy: (Math.random() - 0.5) * 5,
+            life: 1.0,
+            decay: 0.01,
+            color: "rgba(100, 100, 100, 0.5)",
+            size: 10 + Math.random() * 20,
+            type: 'smoke'
+        });
+    }
+}
+    // --- LOBBY LOGIC ---
+    socket.on("lobbyUpdate", (data) => {
+        const me = data.players.find(p => p.id === socket.id);
+        if(!me) return;
+        myState.isHost = (socket.id === data.hostId);
+        
+        // UI de Host
+        document.getElementById("turnTime").disabled = !myState.isHost;
+        document.getElementById("wormCount").disabled = !myState.isHost;
+       
+
+        // Renderiza lista de jogadores
+        document.getElementById("playerList").innerHTML = data.players.map(p => `
+    <div style="padding:8px; border-bottom:1px solid #333; display:flex; justify-content:space-between; align-items:center;">
+        
+        <div style="display:flex; align-items:center; gap:10px;">
+            
+            <!-- QUADRADO DA COR -->
+            <div style="
+                width:15px;
+                height:15px;
+                background:${p.color || '#00ff88'};
+                border-radius:3px;
+                border:1px solid #000;
+            "></div>
+
+            <!-- NOME DO TIME COM COR -->
+            <span style="color:${p.color || '#00ff88'}">
+                ${p.isHost ? '👑' : ''} ${p.name.toUpperCase()}
+            </span>
+        </div>
+
+        <!-- STATUS -->
+        <span style="color:${p.ready ? '#00ff88' : '#ff0055'}">
+            ${p.ready ? 'PRONTO' : 'PREPARANDO'}
+        </span>
+
+    </div>
+`).join("");
+
+        // Gera inputs de nomes de minhocas dinamicamente
+        const inputDiv = document.getElementById("wormInputs");
+        const count = parseInt(data.settings.wormsPerPlayer);
+        if(inputDiv.children.length !== count) {
+            inputDiv.innerHTML = "";
+            for(let i=0; i<count; i++) {
+                const inp = document.createElement("input");
+                inp.placeholder = "Worm " + (i+1);
+                inp.maxLength = 10;
+                inputDiv.appendChild(inp);
+            }
+        }
+// ===============================
+// 🔥 SISTEMA NOVO (OBRIGATÓRIO)
+// ===============================
+
+const activePanel = document.getElementById("activeMatchPanel");
+const activeList = document.getElementById("activePlayersList");
+const joinBtn = document.getElementById("joinMatchBtn");
+
+// PARTIDA ATIVA
+if (data.gameActive) {
+
+    activePanel.style.display = "block";
+
+    activeList.innerHTML = data.players
+        .map(p => `• ${p.name}`)
+        .join("<br>");
+
+    joinBtn.onclick = () => {
+        socket.emit("requestJoinMatch");
+    };
+
+} else {
+    activePanel.style.display = "none";
+}
+
+// BOTÃO HOST
+const beHostBtn = document.getElementById("beHostBtn");
+
+if (data.hostId) {
+
+    if (data.hostId === socket.id) {
+        beHostBtn.innerText = "VOCÊ É O HOST";
+        beHostBtn.disabled = true;
+        beHostBtn.style.background = "#00ff88";
+    } else {
+        beHostBtn.innerText = "HOST JÁ DEFINIDO";
+        beHostBtn.disabled = true;
+        beHostBtn.style.background = "#555";
+    }
+
+} else {
+    beHostBtn.innerText = "VIRAR HOST";
+    beHostBtn.disabled = false;
+
+    beHostBtn.onclick = () => {
+        socket.emit("becomeHost");
+    };
+}
+
+// START BUTTON (CORRETO)
+document.getElementById("startBtn").style.display =
+    (myState.isHost && !data.gameActive) ? "block" : "none";
+    });
+
+    document.getElementById("readyBtn").onclick = function() {
+        myState.ready = !myState.ready;
+        this.classList.toggle("ready");
+        this.innerText = myState.ready ? "PRONTO!" : "ESTOU PRONTO";
+        
+        const nameInputs = document.querySelectorAll("#wormInputs input");
+        const names = Array.from(nameInputs).map(i => i.value || i.placeholder);
+        socket.emit("setReady", { ready: myState.ready, names: names });
+    };
+
+    document.getElementById("startBtn").onclick = () => socket.emit("requestStart");
+    
+    // Atualiza configurações de Host
+    document.getElementById("turnTime").onchange = (e) => socket.emit("updateSettings", { turnTime: e.target.value });
+    document.getElementById("wormCount").onchange = (e) => socket.emit("updateSettings", { wormsPerPlayer: e.target.value });
+    document.getElementById("nameInput").oninput = (e) => socket.emit("setName", e.target.value);
+// --- NOVO: Sincronização de Combate ---
+function showEvent(text, color="#fff") {
+    const el = document.getElementById("gameEvents");
+    el.innerHTML = `<div style="
+        background:${color};
+        padding:10px 20px;
+        border-radius:10px;
+        margin-top:10px;
+        animation: fadeOut 3s forwards;
+    ">${text}</div>`;
+}
+socket.on("playerJoined", (data) => {
+    showEvent(`🟢 ${data.name} entrou na partida`, "#00ff88");
+});
+
+socket.on("playerLeft", (data) => {
+    showEvent(`🔴 ${data.name} saiu`, "#ff0055");
+});
+
+socket.on("playerEliminated", (data) => {
+    showEvent(`💀 ${data.name} foi eliminado`, "#ffaa00");
+});
+socket.on("jetpackActivated", () => {
+    jetpackActive = true;
+    jetpackFuel = 100;
+});
+socket.on("projectileThrown", (data) => {
+    // Adiciona o projétil na lista local para renderizar a física
+    projectiles.push({
+        ...data,
+        owner: data.playerId,
+        startTime: Date.now() // Para controlar o tempo localmente se necessário
+    });
+});
+// LOCAL: worms.html (Script)
+socket.on("projectileSync", (data) => {
+    const p = projectiles.find(p => p.id === data.id);
+    if (!p) return;
+
+    p.x = data.x;
+    p.y = data.y;
+    p.vx = data.vx;
+    p.vy = data.vy;
+});
+
+
+    // --- GAME ENGINE ---
+    socket.on("gameStarted",async  (data) => {
+        const loadingText = document.getElementById("loadingText");
+    loadingText.style.display = "block";
+    loadingText.innerText = "Construindo terreno...";
+        document.getElementById("lobby").style.display = "none";
+        world.map = data.map;
+        world.w = data.w;
+        world.h = data.h;
+        turnSettings = data.settings;
+        
+        mapBuffer.width = world.w;
+        mapBuffer.height = world.h;
+       await renderMapTexture(); // Pré-renderiza o mapa profissional
+        // --- CORREÇÃO: Pega as posições reais vindas do servidor ---
+// --- CORREÇÃO: Pega as posições e CORES reais vindas do servidor ---
+world.worms = data.spawnedWorms.map(w => {
+    // Busca os dados do jogador dono desta minhoca para pegar a cor correta do lobby
+    const ownerData = data.players[w.owner]; 
+    return {
+        ...w,
+        vy: 0,
+        vx: 0,
+        hp: w.hp || 100,
+        alive: true,
+        targetX: w.x,
+        targetY: w.y,
+        // Prioriza a cor que vem do objeto da minhoca (servidor), senão usa a do player, senão fallback
+        color: w.color || (ownerData ? ownerData.color : "#00ff88"),
+        ownerName: ownerData ? ownerData.name : "Player",
+        onGround: false,
+        showHealthBar: false
+    };
+});             
+        isPlaying = true;
+        // --- CORREÇÃO: Foca o mapa no centro da tela ao iniciar ---
+// --- CORREÇÃO: Inicializa a câmera fixa no mapa, ignorando resize futuro ---
+camera.zoom = 0.6; // Um zoom inicial fixo
+// Centraliza o mapa massivo na tela UMA VEZ
+camera.x = (canvas.width - world.w * camera.zoom) / 2;
+camera.y = (canvas.height - world.h * camera.zoom) / 2;
+        animate();
+        setTimeout(() => {
+    spawningPhase = false;
+}, 2000);
+    });
+socket.on("turnTick", (data) => {
+    // se mudou o player → reset
+if (
+    activePlayerId !== data.activePlayerId ||
+    activeWormIdx !== data.activeWormIdx
+) {
+    usedWeaponThisTurn = false;
+}
+    turnTimeLeft = data.timeLeft;
+    activePlayerId = data.activePlayerId;
+    activeWormIdx = data.activeWormIdx;
+    
+    const display = document.getElementById("turnDisplay");
+    const timerEl = document.getElementById("timerValue");
+    const turnName = document.getElementById("turnName");
+
+    display.style.display = "block";
+
+    requestAnimationFrame(() => {
+        timerEl.innerText = turnTimeLeft;
+        turnName.innerText = (socket.id === activePlayerId)
+            ? "SUA VEZ!"
+            : "VEZ DO OPONENTE";
+    });
+    if (turnTimeLeft === turnSettings.turnTime) {
+    usedWeaponThisTurn = false;
+}
+
+    // painel separado (não interfere no timer)
+   if (turnTimeLeft >= turnSettings.turnTime - 3) {
+    document.getElementById("healthPanel").style.display = "block";
+    updateHealthPanel();
+
+    setTimeout(() => {
+        document.getElementById("healthPanel").style.display = "none";
+    }, 3000);
+}
+});
+socket.on("turnChanged", (data) => {
+    activePlayerId = data.activePlayerId;
+    activeWormIdx = data.activeWormIdx;
+    usedWeaponThisTurn = false;
+});
+
+function updateHealthPanel() {
+    const list = document.getElementById("healthList");
+    if (!list || !world.worms) return;
+
+    // Ordena por vida ou time se preferir
+    list.innerHTML = world.worms.map(w => {
+        const c = w.color || "#00ff88";
+        return `
+            <div class="health-entry" style="border-left: 4px solid ${c}; padding: 5px 10px; margin-bottom: 5px; background: rgba(255,255,255,0.05)">
+                <div style="display:flex; justify-content:space-between; font-weight: bold;">
+                    <span style="color:${c}">${w.name}</span>
+                    <span>${Math.ceil(w.hp)} HP</span>
+                </div>
+                <div class="hp-bar-bg">
+                    <div class="hp-bar-fill" style="width:${w.hp}%; background: linear-gradient(90deg, ${c}, #fff);"></div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+socket.on("mapExploded", (data) => {
+const { x, y, radius, damage } = data;
+
+    createExplosionEffect(x, y, radius); // Seus efeitos AAA de partículas
+    screenShake = 15; 
+
+world.worms.forEach(w => {
+    const dx = w.x - x;
+    const dy = w.y - y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+   if (dist > 5 && dist < radius * 2) {
+
+    const maxForce = 5;
+    const force = Math.min((1 - dist / (radius * 2)) * 15, maxForce);
+    const angle = Math.atan2(dy, dx);
+
+
+    // estabilidade
+    if (Math.abs(w.vx) < 0.01) w.vx = 0;
+    if (Math.abs(w.vy) < 1) {
+        w.vy = 0;
+        w.onGround = true;
+    }
+
+    if (w.vy > 6) w.vy = 6;
+    if (w.vy < -6) w.vy = -6;
+}
+});
+
+
+    // 3. Destruição visual no Buffer (Atraso suave para o flash)
+    mctx.save();
+    mctx.globalCompositeOperation = 'destination-out';
+    mctx.beginPath();
+    mctx.arc(x, y, radius, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.restore();
+
+    // Atualiza lógica do mapa
+    for (let iy = Math.floor(y - radius); iy < y + radius; iy++) {
+        for (let ix = Math.floor(x - radius); ix < x + radius; ix++) {
+            if (ix >= 0 && ix < world.w && iy >= 0 && iy < world.h) {
+                if (Math.sqrt((ix - x) ** 2 + (iy - y) ** 2) < radius) world.map[iy * world.w + ix] = 0;
+            }
+        }
+    }
+    projectiles = projectiles.filter(p => p.id !== data.id);
+});
+socket.on("wormsUpdated", (playersData) => {
+
+    const newWorms = [];
+
+    for (const p of Object.values(playersData)) {
+        if (!p.worms) continue;
+
+        for (const w of p.worms) {
+            newWorms.push({
+                ...w,
+                vx: 0,
+                vy: 0,
+                targetX: w.x,
+                targetY: w.y,
+                onGround: false,
+                showHealthBar: w.hp < 100
+            });
+        }
+    }
+
+    world.worms = newWorms;
+
+    updateHealthPanel();
+});
+socket.on("nextTurn", (data) => {
+    
+    activePlayerId = data.activePlayerId;
+    usedWeaponThisTurn = false;
+    console.log("É a vez de: " + activePlayerId);
+});
+
+socket.on("wormMoved", (data) => {
+    const worm = world.worms.find(w => w.id === data.wormId);
+    if (!worm) return;
+
+    // ❌ nunca sobrescreve o próprio worm
+    if (worm.owner === socket.id && socket.id === activePlayerId) return;
+
+    // ✅ sincronização TOTAL
+const dx = data.x - worm.x;
+const dy = data.y - worm.y;
+const dist = Math.sqrt(dx*dx + dy*dy);
+
+// 🔥 se erro grande → snap
+if (dist > 5) {
+    worm.x = data.x;
+    worm.y = data.y;
+} else {
+    // 🔥 se erro pequeno → correção suave
+    worm.x += dx * 0.5;
+    worm.y += dy * 0.5;
+}
+
+worm.vx = data.vx;
+worm.vy = data.vy;
+
+    worm.targetX = data.x;
+    worm.targetY = data.y;
+});
+    // SISTEMA DE CÂMERA E ZOOM
+    window.addEventListener('wheel', (e) => {
+        if (!isPlaying) return;
+        const oldZoom = camera.zoom;
+        camera.zoom += e.deltaY * -0.001;
+        camera.zoom = Math.min(camera.maxZoom, Math.max(camera.minZoom, camera.zoom));
+        
+        // Ajusta a posição da câmera para focar no mouse durante o zoom
+        const mouseX = e.clientX;
+        const mouseY = e.clientY;
+        const zoomFactor = camera.zoom / oldZoom;
+        camera.x = mouseX - (mouseX - camera.x) * zoomFactor;
+        camera.y = mouseY - (mouseY - camera.y) * zoomFactor;
+    });
+
+    // Arrastar Câmera com o mouse (Botão direito ou do meio)
+    let isDragging = false;
+    let lastMousePos = { x: 0, y: 0 };
+    window.addEventListener('mousedown', (e) => { if(isPlaying && (e.button === 1 || e.button === 2)) { isDragging = true; lastMousePos = { x: e.clientX, y: e.clientY }; e.preventDefault(); } });
+    window.addEventListener('mouseup', () => isDragging = false);
+    window.addEventListener('mousemove', (e) => {
+        if(isDragging && isPlaying) {
+            camera.x += (e.clientX - lastMousePos.x);
+            camera.y += (e.clientY - lastMousePos.y);
+            lastMousePos = { x: e.clientX, y: e.clientY };
+        }
+    });
+    window.addEventListener('contextmenu', (e) => e.preventDefault()); // Bloqueia menu do botão direito
+// --- NOVO: Captura de Inputs ---
+
+// Tecla TAB (Inventário)
+window.addEventListener('keydown', (e) => {
+    if (isPlaying && e.code === 'Tab') {
+        e.preventDefault(); // Impede o TAB de mudar o foco da página
+        isInventoryOpen = !isInventoryOpen;
+        document.getElementById("inventoryMenu").style.display = isInventoryOpen ? "block" : "none";
+        
+const safeSet = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.innerText = (value !== undefined ? value : 0);
+};
+safeSet("count_airstrike", inventory.airstrike);
+safeSet("count_grenade", inventory.grenade);
+safeSet("count_shrapnel_grenade", inventory.shrapnel_grenade);
+safeSet("count_missile", inventory.missile);
+safeSet("count_guided_missile", inventory.guided_missile);
+safeSet("count_jetpack", inventory.jetpack);
+    }
+});
+socket.on("inventoryUpdate", (serverInventory) => {
+    inventory = serverInventory;
+
+   const safeSet = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.innerText = (value !== undefined ? value : 0);
+};
+safeSet("count_airstrike", inventory.airstrike);
+    safeSet("count_grenade", inventory.grenade);
+    safeSet("count_shrapnel_grenade", inventory.shrapnel_grenade);
+    safeSet("count_missile", inventory.missile);
+    safeSet("count_guided_missile", inventory.guided_missile);
+    safeSet("count_jetpack", inventory.jetpack);
+});
+
+// Posição do Mouse no Mundo
+canvas.addEventListener('mousemove', (e) => {
+    if (!isPlaying) return;
+    const rect = canvas.getBoundingClientRect();
+    // A conta correta para o zoom e câmera
+    mousePos.x = (e.clientX - rect.left - camera.x) / camera.zoom;
+    mousePos.y = (e.clientY - rect.top - camera.y) / camera.zoom;
+});
+// Botão Esquerdo do Mouse (Usar Item)
+canvas.addEventListener('mousedown', (e) => {
+    if (isPlaying && e.button === 0 && selectedWeapon && !isInventoryOpen) {
+        if (socket.id === activePlayerId) {
+            useSelectedWeapon();
+        }
+    }
+});
+// --- NOVO: Funções de Armas ---
+
+function selectWeapon(weaponId) {
+
+    if (inventory[weaponId] > 0) {
+        selectedWeapon = weaponId;
+        isInventoryOpen = false;
+        document.getElementById("inventoryMenu").style.display = "none";
+        // Remove seleção visual dos outros e adiciona neste
+        document.querySelectorAll('.inventory-item').forEach(el => el.classList.remove('selected'));
+        document.querySelector(`[data-weapon="${weaponId}"]`).classList.add('selected');
+    }
+}
+// LOCAL: worms.html
+function useSelectedWeapon() {
+    // ❌ já usou item nesse turno
+if (usedWeaponThisTurn) return;
+    // ❌ não é seu turno
+if (socket.id !== activePlayerId) return;
+    if (!selectedWeapon) return;
+
+    const myWorm = world.worms.find(w => w.owner === socket.id && w.localIdx === activeWormIdx);
+    if (!myWorm) return;
+
+    // ❌ bloqueia se sem item
+    if (inventory[selectedWeapon] <= 0) return;
+
+
+if (selectedWeapon === 'airstrike') {
+
+    socket.emit("callAirstrike", {
+        y: mousePos.y
+    });
+
+    usedWeaponThisTurn = true;
+    selectedWeapon = null;
+    return;
+}
+    // --- JETPACK ---
+ if (selectedWeapon === 'jetpack') {
+
+    socket.emit("useUtility", { weaponId: 'jetpack' });
+
+    selectedWeapon = null;
+    return;
+}
+
+    const originX = myWorm.x;
+    const originY = myWorm.y - 25;
+
+    const dx = mousePos.x - originX;
+    const dy = mousePos.y - originY;
+    const angle = Math.atan2(dy, dx);
+    const power = Math.min(Math.sqrt(dx*dx + dy*dy) / 15, 15);
+
+    socket.emit("throwWeapon", {
+        weaponId: selectedWeapon,
+        x: originX + Math.cos(angle) * 20,
+        y: originY + Math.sin(angle) * 20,
+        vx: Math.cos(angle) * power,
+        vy: Math.sin(angle) * power,
+        id: socket.id + "_" + Date.now(),
+        startTime: Date.now()
+    });
+    usedWeaponThisTurn = true;
+    selectedWeapon = null;
+}
+async function renderMapTexture() {
+    const loadingText = document.getElementById("loadingText");
+
+    mctx.clearRect(0, 0, world.w, world.h);
+
+    loadingText.innerText = "Construindo terreno...";
+
+    for (let y = 0; y < world.h; y += 2) {
+
+        // 🔥 atualiza texto em etapas
+        if (y > world.h * 0.3) loadingText.innerText = "Esculpindo cavernas...";
+        if (y > world.h * 0.6) loadingText.innerText = "Colocando grama...";
+        if (y > world.h * 0.85) loadingText.innerText = "Ajustando iluminação...";
+
+        for (let x = 0; x < world.w; x += 2) {
+            if (world.map[y * world.w + x] === 1) {
+
+                let noise = Math.sin(x * 0.2) * Math.cos(y * 0.2) * 10;
+
+                if (y < world.h * 0.5) {
+                    mctx.fillStyle = `rgb(${76 + noise}, ${175 + noise}, ${80 + noise})`;
+                } else if (y < world.h * 0.8) {
+                    mctx.fillStyle = `rgb(${139 + noise}, ${90 + noise}, ${43 + noise})`;
+                } else {
+                    mctx.fillStyle = `rgb(${66 + noise}, ${66 + noise}, ${66 + noise})`;
+                }
+
+                if (world.map[(y - 2) * world.w + x] === 0) {
+                    mctx.fillStyle = `rgb(50,120,50)`;
+                }
+
+                mctx.fillRect(x, y, 2, 2);
+            }
+        }
+
+        // 🔥 deixa a UI respirar (ESSENCIAL)
+        if (y % 40 === 0) {
+            await new Promise(r => setTimeout(r, 0));
+        }
+    }
+
+    loadingText.innerText = "Mapa pronto!";
+
+    setTimeout(() => {
+        loadingText.style.display = "none";
+    }, 800);
+}// --- CORREÇÃO: Fundo Estático de Dia ---
+function drawParallaxBackgrounds() {
+    // 1. Céu Diurno (Estático)
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    skyGrad.addColorStop(0, "#87CEEB"); // Azul Céu
+    skyGrad.addColorStop(1, "#E0F6FF"); // Azul Claro
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 2. Nuvens Estáticas (Desenha apenas algumas nuvens fixas)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+    // Nuvem 1
+    ctx.beginPath(); ctx.arc(200, 150, 60, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(250, 150, 40, 0, Math.PI*2); ctx.fill();
+    // Nuvem 2
+    ctx.beginPath(); ctx.arc(800, 200, 50, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(850, 200, 30, 0, Math.PI*2); ctx.fill();
+    // Nuvem 3
+    ctx.beginPath(); ctx.arc(1200, 100, 70, 0, Math.PI*2); ctx.fill();
+    
+    // 3. Sol Estático
+    ctx.fillStyle = "#FFD700";
+    ctx.beginPath(); ctx.arc(canvas.width - 150, 100, 40, 0, Math.PI*2); ctx.fill();
+
+    // 4. Água Estática no Fundo (Atrás do Mapa)
+    ctx.fillStyle = "rgba(0, 100, 255, 0.3)";
+    ctx.fillRect(0, canvas.height - 120, canvas.width, 120);
+}
+    let keys = {};
+window.onkeydown = e => keys[e.code] = true;
+window.onkeyup = e => keys[e.code] = false;
+
+
+function animate() {
+    if (!isPlaying) return;
+    
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    drawParallaxBackgrounds(); 
+document.getElementById("fuelFill").style.width = jetpackFuel + "%";
+    // --- LÓGICA DE FOCO (Mantém igual) ---
+    const activeWorm = world.worms.find(w => w.owner === activePlayerId && w.localIdx === activeWormIdx);
+    if (activeWorm) {
+        let targetX = -activeWorm.x * camera.zoom + window.innerWidth / 2;
+        let targetY = -activeWorm.y * camera.zoom + window.innerHeight / 2;
+        camera.x += (targetX - camera.x) * 0.1;
+        camera.y += (targetY - camera.y) * 0.1;
+    }
+
+    ctx.save();
+    ctx.translate(camera.x, camera.y);
+    ctx.scale(camera.zoom, camera.zoom);
+
+    // --- NOVO: Física dos Projéteis (Granada) ---
+projectiles.forEach((p) => {
+        // Se a granada não colidiu, aplica física
+        if (!p.collided) {
+            p.vy += 0.15;
+            p.x += p.vx;
+            p.y += p.vy;
+
+            let ix = Math.floor(p.x);
+            let iy = Math.floor(p.y);
+            if (iy >= 0 && iy < world.h && ix >= 0 && ix < world.w) {
+                if (world.map[iy * world.w + ix] === 1 && !p.collided) {
+
+                    p.collided = true;
+                    p.vx = 0;
+                    p.vy = 0;
+                }
+            }
+            // Sincroniza posição com o servidor (apenas o dono do turno envia)
+            if (socket.id === activePlayerId) {
+                socket.emit("syncProjectile", { id: p.id, x: p.x, y: p.y });
+            }
+
+        }
+       // ✈️ AVIÃO (desenha todo frame)
+const firstBomb = projectiles.find(pr => pr.weaponId === 'airstrike');
+
+if (firstBomb && p === firstBomb) {
+    ctx.save();
+
+    const planeY = 100;
+
+    ctx.fillStyle = "#555";
+
+    // corpo
+    ctx.fillRect(p.x - 40, planeY, 80, 8);
+
+    // nariz
+    ctx.beginPath();
+    ctx.moveTo(p.x + 40, planeY);
+    ctx.lineTo(p.x + 55, planeY + 4);
+    ctx.lineTo(p.x + 40, planeY + 8);
+    ctx.fill();
+
+    // asa
+    ctx.fillRect(p.x - 10, planeY - 8, 20, 20);
+
+    // cauda
+    ctx.fillRect(p.x - 35, planeY - 5, 10, 12);
+
+    // cabine
+    ctx.fillStyle = "#00f2ff";
+    ctx.fillRect(p.x + 10, planeY + 1, 10, 5);
+
+    ctx.restore();
+}
+
+// 💣 BOMBA
+if (p.weaponId === 'airstrike') {
+
+    p.vy += 0.05; // leve ajuste
+
+    ctx.fillStyle = "#222";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+}
+        // Efeito de rastro para Mísseis e Estilhaços
+    particles.push({
+        x: p.x, y: p.y,
+        vx: (Math.random()-0.5), vy: (Math.random()-0.5),
+        life: 0.5, decay: 0.05,
+        color: "rgba(200,200,200,0.3)", size: 3, type: 'smoke'
+    });
+    
+// 💥 colisão com minhoca
+world.worms.forEach(w => {
+    const dx = w.x - p.x;
+    const dy = w.y - p.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+// 🔥 interpolação suave
+if (w.owner !== socket.id) {
+    if (w.targetX !== undefined) {
+        w.x += (w.targetX - w.x) * 0.2;
+        w.y += (w.targetY - w.y) * 0.2;
+    }
+}
+  
+});
+// 🎯 MISSIL TELEGUIADO
+if (p.weaponId === 'guided_missile' && p.owner === socket.id && socket.id === activePlayerId) {
+    socket.emit("controlMissile", {
+        id: p.id,
+        targetX: mousePos.x,
+        targetY: mousePos.y
+    });
+}
+// --- RENDERIZAÇÃO DO MÍSSIL (Dentro de projectiles.forEach) ---
+if (p.weaponId === 'missile' || p.weaponId === 'guided_missile'){
+        // Desenho do Míssil com rotação para o alvo
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        
+        // Corpo metálico
+        ctx.fillStyle = "#444";
+        ctx.fillRect(-12, -4, 18, 8);
+        // Barbatanas
+        ctx.fillStyle = "#222";
+        ctx.fillRect(-12, -6, 4, 12);
+        // Ponta ogiva
+        ctx.fillStyle = "#ff0000";
+        ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(15, 0); ctx.lineTo(6, 4); ctx.fill();
+        ctx.restore();
+    } else if (p.weaponId === 'mini_shrapnel') {
+        // Estilhaços incandescentes
+        ctx.fillStyle = "#fff";
+        ctx.shadowBlur = 10; ctx.shadowColor = "#ff6600";
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2); ctx.fill();
+        ctx.shadowBlur = 0;
+    }
+
+        const elapsed = Date.now() - p.startTime;
+      if (p.weaponId !== 'missile') {
+    const elapsed = Date.now() - p.startTime;
+    const remaining = Math.max(0, Math.ceil((p.fuseTime - elapsed) / 1000));
+
+    ctx.fillStyle = "white";
+    ctx.fillText(remaining, p.x, p.y - 20);
+}
+        ctx.font = "bold 16px Arial";
+        ctx.textAlign = "center";
+   
+        ctx.fillStyle = "#444";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+});
+
+
+  // --- LÓGICA DE MOVIMENTO E COLISÃO CORRIGIDA ---
+        world.worms.forEach(w => {
+            if (!w.alive) return;
+
+            if (w.owner === socket.id && socket.id === activePlayerId && w.localIdx === activeWormIdx) {
+             // --- NOVO BLOCO: MOVIMENTO COM STEP SYSTEM, PULO E GRAVIDADE ---
+               // --- BLOCO CORRIGIDO COM TRAVA DE SEGURANÇA ---
+                let speed = 2; 
+                let stepHeight = 5; 
+                     let moved = false; // ✅ CORREÇÃO AQUI
+                // Movimento para Esquerda (A)
+                if (keys['KeyA']) {
+                    let targetX = w.x - speed;
+                    let ix = Math.floor(targetX);
+                    let iy = Math.floor(w.y - 5); 
+
+                    if (ix >= 0 && ix < world.w && iy >= 0 && iy < world.h && world.map[iy * world.w + ix] === 1) {
+                        let canStep = false;
+                        for (let s = 1; s <= stepHeight; s++) {
+                            let checkYIdx = Math.floor(w.y - 5 - s) * world.w + ix;
+                            // TRAVA DE SEGURANÇA AQUI:
+                            if (checkYIdx >= 0 && checkYIdx < world.map.length && world.map[checkYIdx] === 0) {
+                                w.y -= s; 
+                                canStep = true;
+                                break;
+                            }
+                        }
+                        if (canStep) { w.x = targetX; moved = true; }
+                    } else {
+                        w.x = targetX; moved = true;
+                    }
+                }
+
+                // Movimento para Direita (D)
+                if (keys['KeyD']) {
+                    let targetX = w.x + speed;
+                    let ix = Math.floor(targetX);
+                    let iy = Math.floor(w.y - 5);
+
+                    if (ix >= 0 && ix < world.w && iy >= 0 && iy < world.h && world.map[iy * world.w + ix] === 1) {
+                        let canStep = false;
+                        for (let s = 1; s <= stepHeight; s++) {
+                            let checkYIdx = Math.floor(w.y - 5 - s) * world.w + ix;
+                            // TRAVA DE SEGURANÇA AQUI:
+                            if (checkYIdx >= 0 && checkYIdx < world.map.length && world.map[checkYIdx] === 0) {
+                                w.y -= s;
+                                canStep = true;
+                                break;
+                            }
+                        }
+                        if (canStep) { w.x = targetX; moved = true; }
+                    } else {
+                        w.x = targetX; moved = true;
+                    }
+                }
+
+                // Pulo
+                if (keys['Space'] && w.onGround) { 
+                    w.vy = -6; 
+                    w.onGround = false; 
+                    moved = true; 
+                }
+        // --- LOGICA JETPACK PROFISSIONAL ---
+// --- JETPACK ULTRA (Física de Peso e Inércia) ---
+if (w.owner === socket.id && jetpackActive) {
+
+    if (jetpackFuel <= 0) {
+        jetpackActive = false;
+    } else {
+    let thrusting = false;
+    
+    // Força de subida suavizada (Impede voar alto demais instantaneamente)
+    if (keys['KeyW'] || keys['ArrowUp']) { 
+        w.vy -= 0.45; // Impulso menor para controle
+        thrusting = true; 
+    }
+    
+    // Movimento lateral com inércia
+    if (keys['KeyA']) { w.x -= 2.5; thrusting = true; }
+    if (keys['KeyD']) { w.x += 2.5; thrusting = true; }
+
+    if (thrusting) {
+        jetpackFuel -= 0.6;
+        // Efeito de fogo AAA
+        for(let i=0; i<3; i++) {
+            particles.push({
+                x: w.x, y: w.y + 8,
+                vx: (Math.random()-0.5)*2, vy: 3 + Math.random()*3,
+                life: 1.0, decay: 0.07,
+                color: Math.random() > 0.5 ? "#ffaa00" : "#ff4400",
+                size: 5, type: 'fire'
+            });
+        }
+    }
+    
+    // Limite de velocidade de queda para não "quicar"
+    if (w.vy < -6) w.vy = -6; 
+}}
+ if (w.owner === socket.id && socket.id === activePlayerId) {
+socket.emit("syncMovement", {
+    wormId: w.id,
+    x: w.x,
+    y: w.y,
+    vx: w.vx,
+    vy: w.vy
+});
+}
+            }
+
+            // GRAVIDADE E COLISÃO VERTICAL (Independente de ser o turno ou não
+    w.vy += 0.2;
+
+            let nextY = w.y + w.vy;
+            let checkX = Math.floor(w.x);
+            let checkY = Math.floor(nextY);
+            // ☠️ VOID
+        if (w.y > world.h + 200) {
+    w.hp = 0;
+    w.alive = false;
+
+    createExplosionEffect(w.x, w.y, 40);
+    socket.emit("wormDied", { id: w.id });
+    return;
+}
+// 🔥 LIMITADOR (anti-bug)
+if (w.vy > 10) w.vy = 10;
+if (w.vy < -10) w.vy = -10;
+
+            if (checkY >= 0 && checkY < world.h && checkX >= 0 && checkX < world.w) {
+                if (world.map[checkY * world.w + checkX] === 1) {
+                 if (w.vy > 0) {
+    w.y = Math.floor(w.y);
+    w.onGround = true;
+
+    // 🔥 RESET TOTAL
+    w.vy = 0;
+    w.vx = 0;
+}
+                } else {
+                    w.y = nextY;
+                    w.onGround = false;
+                }
+            } else {
+                w.y = nextY;
+            }
+            // --- FIM DO BLOCO ---
+        });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mapBuffer, 0, 0);
+    // --- RENDERIZAR PARTÍCULAS AAA ---
+    particles.forEach((p, index) => {
+   p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+
+    if (p.life <= 0) {
+        particles.splice(index, 1);
+        return;
+    }
+
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    if (p.type === 'fire') {
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = p.color;
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0; // Limpa o brilho para o próximo desenho
+    ctx.globalAlpha = 1;
+    });
+    ctx.globalAlpha = 1.0;
+
+    // --- RENDERIZAÇÃO MELHORADA DAS MINHOCAS ---
+    world.worms.forEach(w => {
+         if (!w.alive) return;
+      // --- RENDERIZAÇÃO MELHORADA DAS MINHOCAS AAA ---
+        ctx.save();
+        ctx.translate(w.x, w.y);
+
+        // 1. Definição de Cores Base (Dono vs Inimigo)
+        const isMine = w.owner === socket.id;
+       const colorMain = w.color || "#00ff88";
+        const colorDark = "#000000";
+        const colorHighlight = "#ffffff";
+
+        // 2. Desenho do Corpo com Gradiente 3D (Simula volume)
+        ctx.beginPath();
+        // Criamos um gradiente radial para simular iluminação vinda do topo/esquerda
+        const bodyGrad = ctx.createRadialGradient(-3, -12, 1, 0, -10, 15);
+        bodyGrad.addColorStop(0, colorHighlight); // Brilho especular (luz)
+        bodyGrad.addColorStop(0.4, colorMain);    // Cor base
+        bodyGrad.addColorStop(1, colorDark);     // Sombra própria (oclusão)
+        
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = "rgba(0,0,0,0.5)"; // Contorno suave
+        ctx.lineWidth = 1;
+        
+        // Forma de "feijão" anatômica
+        ctx.moveTo(-7, 0);
+        ctx.bezierCurveTo(-9, -28, 9, -28, 7, 0); // Corpo mais robusto
+        ctx.lineTo(-7, 0);
+        ctx.fill();
+        ctx.stroke();
+
+        // 3. Detalhe AAA: Segmentos do Corpo (Anéis)
+        // Linhas sutis que acompanham a curvatura para dar realismo anatômico
+        ctx.strokeStyle = "rgba(0,0,0,0.15)";
+        ctx.lineWidth = 0.5;
+        for(let i=1; i<4; i++) {
+            ctx.beginPath();
+            ctx.ellipse(0, -i*5, 6, 2, 0, 0, Math.PI*2);
+            ctx.stroke();
+        }
+
+        // 4. Detalhe AAA: Sombra de Cansaço/Estresse sob os olhos
+        ctx.fillStyle = isMine ? "rgba(0,100,50,0.4)" : "rgba(100,0,30,0.4)";
+        ctx.beginPath(); ctx.ellipse(-2.5, -13, 4, 3, 0, 0, Math.PI*2); ctx.fill(); // Esquerdo
+        ctx.beginPath(); ctx.ellipse(3.5, -13, 4, 3, 0, 0, Math.PI*2); ctx.fill();  // Direito
+
+        // 5. Olhos Detalhados (Esclera com gradiente)
+        const eyeGrad = ctx.createRadialGradient(0, -15, 1, 0, -15, 5);
+        eyeGrad.addColorStop(0, "#ffffff");
+        eyeGrad.addColorStop(1, "#e0e0e0"); // Borda do olho levemente cinza
+
+        ctx.fillStyle = eyeGrad;
+        ctx.beginPath(); ctx.arc(-2.5, -15, 3.5, 0, Math.PI*2); ctx.fill(); // Olho Esq maior
+        ctx.beginPath(); ctx.arc(3.5, -15, 3.5, 0, Math.PI*2); ctx.fill();  // Olho Dir maior
+
+        // 6. Pupilas com Íris e Brilho (Expressão Seletiva AAA)
+        ctx.fillStyle = "black";
+        
+        const now = Date.now();
+        // Checa se esta minhoca específica está na lista de assustadas e se o tempo não acabou
+        if (scaredWorms[w.id] && now < scaredWorms[w.id]) {
+            // Expressão Assustada: Pupilas minúsculas e centralizadas (choque)
+            ctx.beginPath(); ctx.arc(-2.5, -15, 1, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(3.5, -15, 1, 0, Math.PI*2); ctx.fill();
+        } else {
+            // Expressão Normal: Olhando para a mira ou mouse
+            if (scaredWorms[w.id]) delete scaredWorms[w.id]; // Limpa memória
+
+            let pupilX = 0, pupilY = 0;
+            if (w.owner === socket.id && socket.id === activePlayerId && w.localIdx === activeWormIdx && !isInventoryOpen) {
+                const dx = mousePos.x - w.x;
+                const dy = mousePos.y - w.y;
+                const angle = Math.atan2(dy, dx);
+                pupilX = Math.cos(angle) * 1.8;
+                pupilY = Math.sin(angle) * 1.8;
+            }
+            
+            // Desenha íris/pupila combinada
+            ctx.beginPath(); ctx.arc(-2.5 + pupilX, -15 + pupilY, 1.8, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(3.5 + pupilX, -15 + pupilY, 1.8, 0, Math.PI*2); ctx.fill();
+            
+            // Detalhe AAA: Brilho Especular na Pupila (Reflexo de luz)
+            ctx.fillStyle = "white";
+            ctx.beginPath(); ctx.arc(-3 + pupilX, -16 + pupilY, 0.5, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(3 + pupilX, -16 + pupilY, 0.5, 0, Math.PI*2); ctx.fill();
+        }
+// --- BARRA DE VIDA DINÂMICA (Aparece ao tomar dano) ---
+    if (w.showHealthBar || (w.owner === activePlayerId && w.localIdx === activeWormIdx)) {
+    const barW = 40;
+    const barH = 5;
+    const bx = -barW / 2;
+    const by = -50;
+
+    // Fundo da barra
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(bx, by, barW, barH);
+
+    // Vida (Verde a Vermelho)
+    const hpPercent = w.hp / 100;
+    ctx.fillStyle = hpPercent > 0.5 ? "#00ff88" : hpPercent > 0.2 ? "#ffcc00" : "#ff0055";
+    ctx.fillRect(bx, by, barW * hpPercent, barH);
+    
+    // Texto de HP opcional
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 11px Arial";
+    ctx.textAlign = "center";
+   ctx.fillText(Math.ceil(w.hp) + " HP", 0, by - 5);
+}
+      // 7. --- ITEM NA MÃO E LINHA DE MIRA (Mantém igual, mas ajusta a posição do item) ---
+        if (w.owner === socket.id && socket.id === activePlayerId && w.localIdx === activeWormIdx && selectedWeapon && !isInventoryOpen) {
+            // Linha de Mira (Range limitado visualmente)
+            ctx.restore(); // Restaura translate para desenhar mira no mundo
+            ctx.save();
+            ctx.translate(camera.x, camera.y);
+            ctx.scale(camera.zoom, camera.zoom);
+            
+            ctx.strokeStyle = "rgba(255, 0, 0, 0.3)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(w.x, w.y - 12); // Ponto de origem da mira ajustado
+            ctx.lineTo(mousePos.x, mousePos.y);
+            ctx.stroke();
+            ctx.setLineDash([]); // Reseta dash
+
+            // Item na "mão" (re-aplica translate da minhoca)
+            ctx.restore();
+            ctx.save();
+            ctx.translate(w.x, w.y);
+            
+            if (selectedWeapon === 'grenade') {
+                // Granada com gradiente 3D sutil
+                const grenadeGrad = ctx.createRadialGradient(8, -10, 1, 10, -8, 5);
+                grenadeGrad.addColorStop(0, "#666"); // Luz
+                grenadeGrad.addColorStop(1, "#222"); // Sombra
+                ctx.fillStyle = grenadeGrad;
+                ctx.beginPath(); ctx.arc(10, -8, 4, 0, Math.PI*2); ctx.fill(); // Posição ajustada
+                // Pavio
+                ctx.fillStyle = "red"; ctx.beginPath(); ctx.arc(10, -12, 1.2, 0, Math.PI*2); ctx.fill(); 
+            }// Dentro do world.worms.forEach na função animate()
+            else if (selectedWeapon === 'shrapnel_grenade') {
+                // Desenho da Granada de Estilhaços na Mão
+                const grad = ctx.createRadialGradient(8, -10, 1, 10, -8, 6);
+                grad.addColorStop(0, "#ff4d88"); // Cor vibrante
+                grad.addColorStop(1, "#80002a"); // Sombra escura
+                
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                // Forma levemente facetada para parecer que vai quebrar
+                for(let i=0; i<6; i++) {
+                    let angle = (i/6) * Math.PI * 2;
+                    let r = 5;
+                    ctx.lineTo(10 + Math.cos(angle)*r, -8 + Math.sin(angle)*r);
+                }
+                ctx.closePath();
+                ctx.fill();
+                
+                // Detalhe de "faísca" no pavio
+                ctx.fillStyle = "#fff";
+                ctx.beginPath(); ctx.arc(10, -13, 1.5, 0, Math.PI*2); ctx.fill();
+            }
+        }
+        ctx.restore(); // Restaura translate da minhoca (Finaliza o desenho AAA)
+
+        // Indicador (Seta Amarela - Mantém igual)
+        if (w.owner === activePlayerId && w.localIdx === activeWormIdx) {
+            ctx.fillStyle = "#ffff00";
+            ctx.beginPath(); ctx.moveTo(w.x, w.y - 45); ctx.lineTo(w.x - 10, w.y - 60); ctx.lineTo(w.x + 10, w.y - 60); ctx.fill();
+            ctx.font = "bold 10px Arial"; ctx.textAlign = "center"; ctx.fillText(w.owner === socket.id ? "SUA VEZ" : "JOGANDO", w.x, w.y - 65);
+        }
+        // Nome (Mantém igual)
+        ctx.fillStyle = "white"; ctx.font = "10px sans-serif"; ctx.textAlign = "center"; ctx.fillText(w.name, w.x, w.y - 20);
+    });
+
+    ctx.restore(); // Restaura câmera
+    requestAnimationFrame(animate);
+    
+}
+</script>
+</body>
+</html>

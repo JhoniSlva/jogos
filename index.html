@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Game Hub</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Segoe UI;}
+
+body{
+  overflow:hidden;
+  background:black;
+  color:white;
+}
+
+/* canvas fundo */
+#bg3d{
+  position:fixed;
+  top:0;
+  left:0;
+  z-index:0;
+}
+
+/* UI */
+.container{
+  position:relative;
+  z-index:2;
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+}
+
+/* título */
+h1{
+  font-size:70px;
+  margin-bottom:40px;
+  text-shadow:0 0 30px #00ffff;
+}
+
+/* cards */
+.games{
+  display:flex;
+  gap:40px;
+}
+
+.card{
+  width:260px;
+  height:320px;
+  border-radius:20px;
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(15px);
+  border:1px solid rgba(255,255,255,0.1);
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  cursor:pointer;
+  transition:0.3s;
+}
+
+.card:hover{
+  transform:scale(1.1);
+  box-shadow:0 0 40px #00ffff;
+}
+
+.icon{
+  font-size:70px;
+  margin-bottom:20px;
+}
+
+.fade{
+  position:fixed;
+  width:100%;
+  height:100%;
+  background:black;
+  opacity:0;
+  transition:0.4s;
+  pointer-events:none;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="bg3d"></canvas>
+
+<div class="container">
+  <h1>GAME HUB</h1>
+
+  <div class="games">
+    <div class="card" onclick="enterGame('kart')">
+      <div class="icon">🏎️</div>
+      <h2>Kart</h2>
+    </div>
+
+    <div class="card" onclick="enterGame('worms')">
+       <div class="icon">🐛</div>
+         <h2>Worms</h2>
+</div>
+  </div>
+</div>
+
+<div class="fade" id="fade"></div>
+
+<script src="three.min.js"></script>
+
+<script>
+// ===== THREE BACKGROUND =====
+const canvas = document.getElementById("bg3d");
+
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 2000);
+camera.position.z = 100;
+
+const renderer = new THREE.WebGLRenderer({canvas, alpha:true});
+renderer.setSize(innerWidth, innerHeight);
+
+// partículas
+const particles = new THREE.BufferGeometry();
+const count = 1500;
+
+const pos = new Float32Array(count * 3);
+
+for(let i=0;i<count;i++){
+  pos[i*3] = (Math.random()-0.5)*800;
+  pos[i*3+1] = (Math.random()-0.5)*800;
+  pos[i*3+2] = (Math.random()-0.5)*800;
+}
+
+particles.setAttribute("position", new THREE.BufferAttribute(pos,3));
+
+const mat = new THREE.PointsMaterial({
+  color:0x00ffff,
+  size:2
+});
+
+const mesh = new THREE.Points(particles, mat);
+scene.add(mesh);
+
+// luz
+const light = new THREE.PointLight(0x00ffff, 2, 1000);
+light.position.set(0,0,200);
+scene.add(light);
+
+// mouse
+let mouseX=0, mouseY=0;
+
+onmousemove = e=>{
+  mouseX = (e.clientX - innerWidth/2)*0.002;
+  mouseY = (e.clientY - innerHeight/2)*0.002;
+};
+
+// loop
+function animate(){
+  requestAnimationFrame(animate);
+
+  mesh.rotation.y += 0.0008;
+  mesh.rotation.x += 0.0003;
+
+  camera.position.x += (mouseX*50 - camera.position.x)*0.05;
+  camera.position.y += (-mouseY*50 - camera.position.y)*0.05;
+
+  camera.lookAt(scene.position);
+
+  renderer.render(scene,camera);
+}
+
+animate();
+
+// resize
+onresize = ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+};
+
+// ===== TRANSIÇÃO =====
+function enterGame(game){
+  const fade = document.getElementById("fade");
+  fade.style.opacity = 1;
+
+  setTimeout(()=>{
+    window.location.href = "/" + game;
+  },400);
+}
+</script>
+
+</body>
+</html>
