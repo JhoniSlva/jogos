@@ -17,17 +17,25 @@ app.get("/kart", (_, res) => {
 app.get("/worms", (_, res) => {
   res.sendFile(__dirname + "/worms.html");
 });
+app.get("/battle", (_, res) => {
+  res.sendFile(__dirname + "/battleRoyale.html");
+});
+app.get("/fps", (_, res) => {
+  res.sendFile(__dirname + "/fps.html");
+});
 // 👇 IMPORTS
 const kartGame = require("./kartGame");
 const wormsGame = require("./wormsGame");
-
+const battleRoyaleGame = require("./battleRoyaleGame");
+const fpsGame = require("./fpsGame");
 // 👇 CRIA PRIMEIRO
 const games = {};
 
 // 👇 DEPOIS USA
 games.kart = kartGame(io);
 games.worms = wormsGame(io);
-
+games.battle = battleRoyaleGame(io);
+games.fps = fpsGame(io);
 io.on("connection", (socket) => {
 
   socket.on("joinGame", (gameName) => {

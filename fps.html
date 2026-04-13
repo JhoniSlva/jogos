@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FPS HUB</title>
+<style>
+body{margin:0;overflow:hidden;background:#0b0f14;font-family:Arial;}
+
+#hud{
+  position:absolute;
+  bottom:20px;
+  left:20px;
+  background:rgba(0,0,0,0.6);
+  padding:10px 15px;
+  border-radius:6px;
+  color:white;
+}
+
+#ammo{
+  position:absolute;
+  bottom:20px;
+  right:20px;
+  font-size:18px;
+  font-weight:bold;
+}
+
+#crosshair{
+  position:absolute;
+  top:50%;left:50%;
+  width:12px;height:12px;
+  transform:translate(-50%,-50%);
+}
+
+#crosshair::before,#crosshair::after{
+  content:"";position:absolute;background:white;
+}
+
+#crosshair::before{width:2px;height:12px;left:5px;}
+#crosshair::after{width:12px;height:2px;top:5px;}
+
+#start{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  color:white;background:#000;
+  font-size:24px;
+}
+</style>
+</head>
+<body>
+
+<div id="start">CLICK TO PLAY</div>
+<div id="crosshair"></div>
+
+<div id="hud">
+  HP: <span id="hp">100</span>
+</div>
+<div id="ammo">30 / 30</div>
+<div id="hit" style="
+position:absolute;
+top:50%;left:50%;
+transform:translate(-50%,-50%);
+color:white;
+font-size:20px;
+opacity:0;
+">X</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="three.min.js"></script>
+<script src="fpsClient.js"></script>
+
+<script>
+const start = document.getElementById("start");
+
+start.onclick = ()=>{
+  document.body.requestPointerLock();
+};
+
+document.addEventListener("pointerlockchange",()=>{
+  start.style.display = document.pointerLockElement ? "none" : "flex";
+});
+</script>
+
+</body>
+</html>

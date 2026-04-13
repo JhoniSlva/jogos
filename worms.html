@@ -267,6 +267,7 @@ font-size:40px;
         <div style="width: 20px; height: 20px; background: #ff0055; border-radius: 50%; box-shadow: 0 0 10px #ff0055;"></div>
         <span>Granada Estilhaço</span>
     </div>
+
     <span class="item-count" id="count_shrapnel_grenade">8</span>
 </div>
 
@@ -277,6 +278,10 @@ font-size:40px;
 <div class="inventory-item" data-weapon="guided_missile" onclick="selectWeapon('guided_missile')">
     <span>🎯 Míssil Teleguiado</span>
     <span id="count_guided_missile">5</span>
+</div>
+<div class="inventory-item" data-weapon="dynamite" onclick="selectWeapon('dynamite')">
+    <span>💣 Dinamite</span>
+    <span class="item-count" id="count_dynamite">3</span>
 </div>
 <div class="inventory-item" data-weapon="jetpack" onclick="selectWeapon('jetpack')">
     <span>Mochila Foguete</span>
@@ -348,6 +353,8 @@ let inventory = {
       jetpack: 3,
       airstrike: 1,
       guided_missile: 5,
+      dynamite: 3,
+      water_bomb: 3,
 }; // Munição local
 let spawningPhase = true;
 let usedWeaponThisTurn = false;
@@ -850,6 +857,7 @@ safeSet("count_shrapnel_grenade", inventory.shrapnel_grenade);
 safeSet("count_missile", inventory.missile);
 safeSet("count_guided_missile", inventory.guided_missile);
 safeSet("count_jetpack", inventory.jetpack);
+safeSet("count_dynamite", inventory.dynamite);
     }
 });
 socket.on("inventoryUpdate", (serverInventory) => {
@@ -865,6 +873,7 @@ safeSet("count_airstrike", inventory.airstrike);
     safeSet("count_missile", inventory.missile);
     safeSet("count_guided_missile", inventory.guided_missile);
     safeSet("count_jetpack", inventory.jetpack);
+    safeSet("count_dynamite", inventory.dynamite);
 });
 
 // Posição do Mouse no Mundo
@@ -929,7 +938,19 @@ if (selectedWeapon === 'airstrike') {
     selectedWeapon = null;
     return;
 }
+if (selectedWeapon === 'dynamite') {
 
+    socket.emit("throwWeapon", {
+        weaponId: 'dynamite',
+        x: myWorm.x,
+        y: myWorm.y,
+        id: socket.id + "_" + Date.now()
+    });
+
+    usedWeaponThisTurn = true;
+    selectedWeapon = null;
+    return;
+}
     const originX = myWorm.x;
     const originY = myWorm.y - 25;
 
@@ -1053,7 +1074,7 @@ document.getElementById("fuelFill").style.width = jetpackFuel + "%";
     // --- NOVO: Física dos Projéteis (Granada) ---
 projectiles.forEach((p) => {
         // Se a granada não colidiu, aplica física
-        if (!p.collided) {
+        if (!p.collided && !p.isStatic) {
             p.vy += 0.15;
             p.x += p.vx;
             p.y += p.vy;
@@ -1069,7 +1090,7 @@ projectiles.forEach((p) => {
                 }
             }
             // Sincroniza posição com o servidor (apenas o dono do turno envia)
-            if (socket.id === activePlayerId) {
+           if (socket.id === activePlayerId && !p.isStatic) {
                 socket.emit("syncProjectile", { id: p.id, x: p.x, y: p.y });
             }
 
@@ -1146,6 +1167,63 @@ if (p.weaponId === 'guided_missile' && p.owner === socket.id && socket.id === ac
         targetX: mousePos.x,
         targetY: mousePos.y
     });
+}
+if (p.weaponId === 'dynamite') {
+const scale = 1 + Math.sin(Date.now() / 100) * 0.1;
+ctx.save();
+ctx.translate(p.x, p.y);
+ctx.scale(scale, scale);
+ctx.translate(-p.x, -p.y);
+    // corpo (bloco vermelho)
+    ctx.fillStyle = "#b30000";
+    ctx.fillRect(p.x - 8, p.y - 6, 16, 12);
+
+    // detalhe (linhas tipo TNT)
+    ctx.fillStyle = "#ff4444";
+    ctx.fillRect(p.x - 8, p.y - 2, 16, 2);
+
+    // pavio
+    ctx.strokeStyle = "#222";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 6);
+    ctx.lineTo(p.x, p.y - 12);
+    ctx.stroke();
+
+    // faísca animada
+    if (Math.floor(Date.now() / 150) % 2 === 0) {
+        ctx.fillStyle = "#ffcc00";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 13, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+if (p.weaponId === 'mini_dynamite') {
+
+    // corpo menor
+    ctx.fillStyle = "#cc0000";
+    ctx.fillRect(p.x - 5, p.y - 4, 10, 8);
+
+    // detalhe
+    ctx.fillStyle = "#ff6666";
+    ctx.fillRect(p.x - 5, p.y - 1, 10, 2);
+
+    // pavio pequeno
+    ctx.strokeStyle = "#222";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 4);
+    ctx.lineTo(p.x, p.y - 8);
+    ctx.stroke();
+
+    // faísca menor
+    if (Math.floor(Date.now() / 120) % 2 === 0) {
+        ctx.fillStyle = "#ffaa00";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 9, 2, 0, Math.PI * 2);
+        ctx.fill();
+    }
 }
 // --- RENDERIZAÇÃO DO MÍSSIL (Dentro de projectiles.forEach) ---
 if (p.weaponId === 'missile' || p.weaponId === 'guided_missile'){

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+ <!-- <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet"> -->
+  <title>Battle Royale</title>
+  <style>
+body {
+    margin: 0;
+    overflow: hidden;
+    background: #000;
+    font-family: Arial, sans-serif; /* Fonte padrão para o jogo */
+}
+
+/* TUDO DO LOBBY ESTÁ DENTRO DESTE BLOCO */
+#lobbyScreen {
+    position: fixed;
+    inset: 0; /* Preenche tudo */
+    display: grid;
+    grid-template-columns: 380px 1fr 380px;
+    padding: 50px;
+    box-sizing: border-box;
+    z-index: 100;
+    font-family: 'Orbitron', sans-serif;
+    color: #fff;
+    /* Imagem de fundo tática */
+    background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), 
+                url('https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2070') center/cover;
+}
+
+/* Efeito de Scanline apenas enquanto o lobby está ativo */
+#lobbyScreen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+    background-size: 100% 4px;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.lobby-panel {
+    background: rgba(10, 15, 20, 0.85);
+    border: 2px solid #00ff88;
+    box-shadow: inset 0 0 20px rgba(0, 255, 136, 0.2), 0 0 40px rgba(0,0,0,0.8);
+    padding: 30px;
+    display: flex;
+    flex-direction: column;
+    text-transform: uppercase;
+}
+
+/* Cabeçalho do Painel */
+.panel-header {
+    font-size: 14px;
+    color: #00ff88;
+    margin-bottom: 25px;
+    border-left: 5px solid #00ff88;
+    padding-left: 15px;
+    letter-spacing: 3px;
+}
+
+#nameInput {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid #333;
+    padding: 15px;
+    color: #00ff88;
+    font-family: 'Orbitron';
+    font-size: 18px;
+    margin-bottom: 30px;
+    outline: none;
+}
+
+#nameInput:focus {
+    border-color: #00ff88;
+}
+
+/* Lista de Jogadores Estilizada */
+#playerList {
+    flex-grow: 1;
+    margin-bottom: 20px;
+}
+
+.player-card {
+    background: rgba(255, 255, 255, 0.03);
+    padding: 12px;
+    margin-bottom: 8px;
+    border: 1px solid rgba(255,255,255,0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Botões do Lobby */
+#lobbyScreen button {
+    background: rgba(0, 255, 136, 0.1);
+    border: 1px solid #00ff88;
+    color: #00ff88;
+    padding: 15px;
+    font-family: 'Orbitron';
+    cursor: pointer;
+    transition: 0.2s;
+    margin-top: 10px;
+}
+
+#lobbyScreen button:hover {
+    background: #00ff88;
+    color: #000;
+}
+
+/* Botão Central de Deployment */
+.center-hud {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 40px;
+}
+
+.game-title {
+    font-size: 60px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 30px rgba(0, 255, 136, 0.5);
+    margin: 0;
+}
+
+#startBtn {
+    background: #00ff88 !important;
+    color: #000 !important;
+    font-size: 28px !important;
+    padding: 20px 80px !important;
+    border: none !important;
+    clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+    cursor: pointer;
+}
+
+#startBtn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 50px rgba(0, 255, 136, 0.6);
+}
+  </style>
+</head>
+<body>
+<div id="lobbyScreen">
+    <div class="lobby-panel">
+        <div class="panel-header">REGISTRO DE COMBATENTE</div>
+        <input id="nameInput" placeholder="ID DO SOLDADO...">
+        
+        <div class="panel-header">UNIFORME</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(0,0,0,0.3);">
+            <span>CAMUFLAGEM</span>
+            <input type="color" id="colorPicker" value="#00ff88" style="height: 40px; width: 60px; border: none; background: none; cursor: pointer;">
+        </div>
+        <select id="killLimitSelect">
+  <option value="10">10 Kills</option>
+  <option value="15" selected>15 Kills</option>
+  <option value="20">20 Kills</option>
+  <option value="30">30 Kills</option>
+  <option value="40">40 Kills</option>
+</select>
+
+        <div style="margin-top: auto;">
+            <button id="hostBtn" style="width: 100%;">REQUISITAR COMANDO (HOST)</button>
+            <button id="readyBtn" style="width: 100%;">MARCAR PRONTO</button>
+        </div>
+    </div>
+
+    <div class="center-hud">
+        <h1 class="game-title">BATTLE ROYALE</h1>
+        <p style="letter-spacing: 10px; color: #00ff88; font-size: 14px;">ALPHA MISSION v1.0</p>
+        <button id="startBtn">INICIAR MISSÃO</button>
+    </div>
+
+    <div class="lobby-panel">
+        <div class="panel-header">ESQUADRÃO ATIVO</div>
+        <div id="playerList">
+            </div>
+        
+        <div style="font-size: 10px; color: #444; border-top: 1px solid #222; padding-top: 10px;">
+            DADOS DE CONEXÃO: ESTÁVEL<br>
+            LOCAL: DATA_CENTER_BRAZIL<br>
+            ENCRYPT: AES-256
+        </div>
+    </div>
+</div>
+<canvas id="gameCanvas"></canvas>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="battleRoyaleClient.js"></script>
+
+</body>
+</html>

@@ -15,20 +15,39 @@ module.exports = function(io) {
 
     // --- NOVO: Configurações de Armas e Inventário ---
 const WEAPONS = {
-    grenade: { id: 'grenade', damage: 45, explosionRadius: 60, fuseTime: 5000 },
-    cluster: { id: 'cluster', damage: 25, explosionRadius: 40, fuseTime: 3000 },
-    shrapnel_grenade: { id: 'shrapnel_grenade', damage: 35, explosionRadius: 35, fuseTime: 3000 },
-    mini_shrapnel: { id: 'mini_shrapnel', damage: 20, explosionRadius: 20, fuseTime: 1500 },
-    missile: { id: 'missile', damage: 60, explosionRadius: 70, speed: 10 },
+    grenade: { id: 'grenade', damage: 35, explosionRadius: 150, fuseTime: 5000 },
+    cluster: { id: 'cluster', damage: 25, explosionRadius: 150, fuseTime: 3000 },
+    shrapnel_grenade: { id: 'shrapnel_grenade', damage: 35, explosionRadius: 150, fuseTime: 3000 },
+    mini_shrapnel: { id: 'mini_shrapnel', damage: 20, explosionRadius: 100, fuseTime: 1500 },
+    missile: { id: 'missile', damage: 45, explosionRadius: 180, speed: 10 },
     guided_missile: { 
     id: 'guided_missile',
-    damage: 55,
-    explosionRadius: 75,
+    damage: 45,
+    explosionRadius: 110,
     speed: 8,
     fuseTime: 7000
 },
-    airstrike: { id: 'airstrike', damage: 60, explosionRadius: 200 },
+    airstrike: { id: 'airstrike', damage: 60, explosionRadius: 250 },
+    dynamite: { 
+    id: 'dynamite', 
+    damage: 35, 
+    explosionRadius: 150, 
+    fuseTime: 5000 
+},
+mini_dynamite: {
+    id: 'mini_dynamite',
+    damage: 10,
+    explosionRadius: 80,
+    fuseTime: 800
+},
+water_bomb: {
+    id: 'water_bomb',
+    damage: 0,
+    explosionRadius: 120,
+    fuseTime: 2000
+},
 };
+let waterZones = [];
 let turnUsedWeapon = {}; // controla uso por turno
  const players = {};
     let hostId = null;
@@ -64,12 +83,30 @@ turnUsedWeapon[key] = true;
     // ✅ consome munição
     players[playerId].inventory[data.weaponId]--;
 io.to(playerId).emit("inventoryUpdate", players[playerId].inventory);
-const projectile = {
-    ...data,
-    startTime: Date.now(),
-    fuseTime: (WEAPONS[data.weaponId] || WEAPONS.grenade).fuseTime,
-    playerId: playerId
-};
+let projectile;
+
+if (data.weaponId === 'dynamite') {
+    // 💣 spawn parado no chão
+    projectile = {
+        id: data.id,
+        weaponId: 'dynamite',
+        x: data.x,
+        y: data.y,
+        vx: 0,
+        vy: 0,
+        startTime: Date.now(),
+        fuseTime: WEAPONS.dynamite.fuseTime,
+        playerId: playerId,
+        isStatic: true
+    };
+} else {
+    projectile = {
+        ...data,
+        startTime: Date.now(),
+        fuseTime: (WEAPONS[data.weaponId] || WEAPONS.grenade).fuseTime,
+        playerId: playerId
+    };
+}
 
 activeProjectiles.push(projectile);
 
@@ -193,6 +230,42 @@ emitToGame("worms","projectileThrown", mini);
      
     }
 }
+
+// 💣 DINAMITE → 4 MINI EXPLOSÕES
+if (projectile.weaponId === 'dynamite') {
+
+    const miniCount = 4;
+
+    for (let i = 0; i < miniCount; i++) {
+
+        const angle = (Math.PI * 2 / miniCount) * i;
+
+        const mini = {
+            id: `mini_dyn_${projectile.id}_${i}`,
+            weaponId: 'mini_dynamite',
+            x: projectile.x,
+            y: projectile.y - 5,
+
+            // espalhamento leve
+            vx: Math.cos(angle) * (2 + Math.random() * 2),
+            vy: Math.sin(angle) * (2 + Math.random() * 2) - 3,
+
+            startTime: Date.now(),
+            fuseTime: WEAPONS.mini_dynamite.fuseTime,
+            playerId: projectile.playerId
+        };
+
+        activeProjectiles.push(mini);
+
+        emitToGame("worms", "projectileThrown", mini);
+
+        // ⏱️ agenda explosão
+        setTimeout(() => {
+            processExplosion(mini);
+            activeProjectiles = activeProjectiles.filter(p => p.id !== mini.id);
+        }, mini.fuseTime);
+    }
+}
 }
     function generateUltraMap() {
         const map = new Uint8Array(W * H);
@@ -310,6 +383,8 @@ setInterval(() => {
       jetpack: 3,
       airstrike: 1,
       guided_missile: 5,
+      dynamite: 3,
+
      
 },color: "#00ff88",
  eliminated: false
@@ -614,7 +689,7 @@ socket.on("syncProjectile", (data) => {
         if (hit) break;
     }
 
-    if (hit) {
+    if (hit && !proj.isStatic) {
         processExplosion(proj);
         activeProjectiles = activeProjectiles.filter(p => p.id !== proj.id);
     }
