@@ -27,7 +27,7 @@ const WEAPONS = {
     speed: 8,
     fuseTime: 7000
 },
-    airstrike: { id: 'airstrike', damage: 60, explosionRadius: 250 },
+    airstrike: { id: 'airstrike', damage: 60, explosionRadius: 350 },
     dynamite: { 
     id: 'dynamite', 
     damage: 35, 
@@ -56,8 +56,13 @@ let currentTurnIndex = 0; // Índice do jogador atual no array de IDs
 let turnTimer = null;
 let gameActive = false;
 let globalWormsMap = [];
-// --- NOVO: Lógica de Projéteis e Explosão ---
 let activeProjectiles = [];
+
+clearInterval(turnTimer);
+turnTimer = null;
+turnUsedWeapon = {};
+activeProjectiles = [];
+
 
 function handleProjectile(data, playerId) {
     const playerIds = Object.keys(players);
@@ -702,6 +707,24 @@ socket.on("requestStart", () => {
     const allReady = playerIds.every(id => players[id].ready);
         
     if (socket.id === hostId && allReady) {
+        // RESET TOTAL DOS PLAYERS
+Object.values(players).forEach(p => {
+
+    p.eliminated = false;
+
+    p.inventory = {
+        grenade: 15,
+        shrapnel_grenade: 8,
+        missile: 5,
+        jetpack: 3,
+        airstrike: 1,
+        guided_missile: 5,
+        dynamite: 3
+    };
+
+    p.activeWormIdx = 0;
+    p.ready = false;
+});
         globalWormsMap = generateUltraMap(); // Garante que o mapa existe no server
         gameActive = true;
         currentTurnIndex = 0;
